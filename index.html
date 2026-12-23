@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>สถิติหวยย้อนหลัง 20 ปี</title>
+  <style>
+    /* =====================================================================
+       Design Tokens & Minimal Dark Theme (No External Dependencies)
+       ===================================================================== */
+    :root {
+      --bg-base: #0f172a;
+      --bg-surface: #1e293b;
+      --bg-surface-sub: #0b1220;
+      --border: #334155;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-amber: #f59e0b;
+      --accent-amber-soft: rgba(245, 158, 11, 0.14);
+      --accent-amber-border: rgba(245, 158, 11, 0.4);
+      --accent-cyan: #22d3ee;
+      --accent-cyan-soft: rgba(34, 211, 238, 0.12);
+      --accent-cyan-border: rgba(34, 211, 238, 0.35);
+      --accent-emerald: #34d399;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Thai", "Sarabun", "Tahoma", sans-serif;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 20px 16px 40px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* =====================================================================
+       1. Header & Automatic Next-Draw Countdown Card
+       ===================================================================== */
+    .header {
+      text-align: center;
+      padding: 12px 0 4px;
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: clamp(1.5rem, 4vw, 2rem);
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+    }
+
+    .subtitle-badge {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+    }
+
+    .countdown-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px 16px;
+      text-align: center;
+    }
+
+    .next-draw-label {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--accent-amber);
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--accent-amber);
+      box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.2);
+      flex-shrink: 0;
+    }
+
+    .countdown-grid {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+    }
+
+    .cd-box {
+      background-color: var(--bg-surface-sub);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 8px;
+      min-width: 64px;
+    }
+
+    .cd-value {
+      font-size: clamp(1.3rem, 4.5vw, 1.85rem);
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--text-primary);
+    }
+
+    .cd-box.hours .cd-value { color: var(--accent-cyan); }
+    .cd-box.mins .cd-value { color: var(--accent-emerald); }
+    .cd-box.secs .cd-value { color: var(--accent-amber); }
+
+    .cd-unit {
+      margin-top: 4px;
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+    }
+
+    .cd-sep {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-top: -14px;
+    }
+
+    /* =====================================================================
+       Card Sections (Shared Styles)
+       ===================================================================== */
+    .section-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    /* =====================================================================
+       2. Toggle Button Group & Horizontal Bar Chart (0-9)
+       ===================================================================== */
+    .toggle-group {
+      display: inline-flex;
+      background-color: var(--bg-surface-sub);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .toggle-btn {
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .toggle-btn.active {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+    }
+
+    .bar-list {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .digit-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      font-weight: 700;
+      background-color: var(--bg-surface-sub);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      flex-shrink: 0;
+    }
+
+    .digit-badge.highlight {
+      background-color: var(--accent-amber-soft);
+      border-color: var(--accent-amber-border);
+      color: var(--accent-amber);
+    }
+
+    .bar-track {
+      flex: 1;
+      height: 16px;
+      background-color: var(--bg-surface-sub);
+      border: 1px solid rgba(51, 65, 85, 0.7);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0284c7, var(--accent-cyan));
+      transition: width 0.4s ease;
+    }
+
+    .bar-fill.highlight {
+      background: linear-gradient(90deg, #d97706, var(--accent-amber));
+    }
+
+    .bar-count {
+      width: 66px;
+      text-align: right;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .bar-count.highlight {
+      color: var(--accent-amber);
+      font-weight: 700;
+    }
+
+    /* =====================================================================
+       3 & 4. Two-Column Stat Grids (2-Digit & 3-Digit)
+       ===================================================================== */
+    .two-col-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    @media (max-width: 640px) {
+      .two-col-grid {
+        grid-template-columns: 1fr;
+      }
+      .cd-box {
+        min-width: 56px;
+        padding: 9px 6px;
+      }
+      .section-card {
+        padding: 16px;
+      }
+    }
+
+    .sub-card {
+      background-color: var(--bg-surface-sub);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+    }
+
+    .sub-card-title {
+      margin: 0 0 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: var(--accent-cyan);
+    }
+
+    .stat-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .stat-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-surface);
+      border: 1px solid rgba(51, 65, 85, 0.8);
+    }
+
+    .stat-item.top {
+      border-color: var(--accent-amber-border);
+      background-color: rgba(245, 158, 11, 0.06);
+    }
+
+    .stat-item.special {
+      border-color: var(--accent-cyan-border);
+      background-color: rgba(34, 211, 238, 0.06);
+    }
+
+    .stat-num {
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--text-primary);
+    }
+
+    .stat-badge {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background-color: var(--bg-surface-sub);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .stat-item.top .stat-badge {
+      background-color: var(--accent-amber-soft);
+      border-color: var(--accent-amber-border);
+      color: var(--accent-amber);
+    }
+
+    .stat-item.special .stat-badge {
+      background-color: var(--accent-cyan-soft);
+      border-color: var(--accent-cyan-border);
+      color: var(--accent-cyan);
+    }
+
+    /* =====================================================================
+       5. Minimal Footer Note
+       ===================================================================== */
+    .footer-note {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      padding: 8px 12px 0;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <!-- Header -->
+    <header class="header">
+      <h1>สถิติหวยย้อนหลัง 20 ปี</h1>
+      <div class="subtitle-badge">ฐานข้อมูลสถิติย้อนหลัง 20 ปี (อัปเดตล่าสุดถึงงวด 2 ม.ค. 2569)</div>
+    </header>
+
+    <!-- Automatic Next-Draw Countdown Card -->
+    <section class="countdown-card" aria-label="นับถอยหลังงวดถัดไป">
+      <div class="next-draw-label">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span id="nextDrawText">กำลังคำนวณงวดถัดไป...</span>
+      </div>
+
+      <div class="countdown-grid">
+        <div class="cd-box">
+          <div id="cdDays" class="cd-value mono">00</div>
+          <div class="cd-unit">วัน</div>
+        </div>
+        <span class="cd-sep">:</span>
+        <div class="cd-box hours">
+          <div id="cdHours" class="cd-value mono">00</div>
+          <div class="cd-unit">ชม.</div>
+        </div>
+        <span class="cd-sep">:</span>
+        <div class="cd-box mins">
+          <div id="cdMins" class="cd-value mono">00</div>
+          <div class="cd-unit">นาที</div>
+        </div>
+        <span class="cd-sep">:</span>
+        <div class="cd-box secs">
+          <div id="cdSecs" class="cd-value mono">00</div>
+          <div class="cd-unit">วินาที</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 1: Single Digit Frequency (0-9) -->
+    <section class="section-card">
+      <div class="section-header">
+        <h2 class="section-title">1. สถิติตัวเลขโดดที่ออกบ่อยที่สุด (0–9)</h2>
+        <div class="toggle-group" role="group" aria-label="สลับการเรียงลำดับตัวเลขโดด">
+          <button id="btnSortFreq" class="toggle-btn active" type="button">เรียงตามความถี่</button>
+          <button id="btnSortDigit" class="toggle-btn" type="button">เรียง 0–9</button>
+        </div>
+      </div>
+      <div id="singleDigitBars" class="bar-list"></div>
+    </section>
+
+    <!-- Section 2: 2-Digit Statistics -->
+    <section class="section-card">
+      <div class="section-header">
+        <h2 class="section-title">2. สถิติเลข 2 ตัวย้อนหลัง 20 ปี</h2>
+      </div>
+      <div class="two-col-grid">
+        <div class="sub-card">
+          <h3 class="sub-card-title">เลขท้าย 2 ตัว (ล่าง)</h3>
+          <ul class="stat-list">
+            <li class="stat-item top">
+              <span class="stat-num mono">46</span>
+              <span class="stat-badge">4 ครั้ง</span>
+            </li>
+            <li class="stat-item">
+              <span class="stat-num mono">26</span>
+              <span class="stat-badge">3–4 ครั้ง</span>
+            </li>
+            <li class="stat-item">
+              <span class="stat-num mono">38</span>
+              <span class="stat-badge">3 ครั้ง</span>
+            </li>
+            <li class="stat-item">
+              <span class="stat-num mono">87</span>
+              <span class="stat-badge">3 ครั้ง</span>
+            </li>
+            <li class="stat-item">
+              <span class="stat-num mono">89</span>
+              <span class="stat-badge">3 ครั้ง</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="sub-card">
+          <h3 class="sub-card-title">เลข 2 ตัวบน (ท้ายรางวัลที่ 1)</h3>
+          <ul class="stat-list">
+            <li class="stat-item top">
+              <span class="stat-num mono">77</span>
+              <span class="stat-badge">4–6 ครั้ง</span>
+            </li>
+            <li class="stat-item">
+              <span class="stat-num mono">43</span>
+              <span class="stat-badge">3 ครั้ง</span>
+            </li>
+            <li class="stat-item">
+              <span class="stat-num mono">21</span>
+              <span class="stat-badge">2 ครั้ง</span>
+            </li>
+            <li class="stat-item">
+              <span class="stat-num mono">52</span>
+              <span class="stat-badge">2 ครั้ง</span>
+            </li>
+            <li class="stat-item">
+              <span class="stat-num mono">72</span>
+              <span class="stat-badge">2 ครั้ง</span>
+            </li>
+            <li class="stat-item">
+              <span class="stat-num mono">05</span>
+              <span class="stat-badge">2 ครั้ง</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: 3-Digit Statistics -->
+    <section class="section-card">
+      <div class="section-header">
+        <h2 class="section-title">3. สถิติเลข 3 ตัวย้อนหลัง 20 ปี</h2>
+      </div>
+      <div class="two-col-grid">
+        <div class="sub-card">
+          <h3 class="sub-card-title">เลขท้าย 3 ตัว</h3>
+          <ul class="stat-list">
+            <li class="stat-item top">
+              <span class="stat-num mono">688</span>
+              <span class="stat-badge">3 ครั้ง</span>
+            </li>
+            <li class="stat-item top">
+              <span class="stat-num mono">421</span>
+              <span class="stat-badge">3 ครั้ง</span>
+            </li>
+            <li class="stat-item top">
+              <span class="stat-num mono">290</span>
+              <span class="stat-badge">3 ครั้ง</span>
+            </li>
+            <li class="stat-item">
+              <span class="stat-num mono">716</span>
+              <span class="stat-badge">2 ครั้ง</span>
+            </li>
+            <li class="stat-item">
+              <span class="stat-num mono">753</span>
+              <span class="stat-badge">2 ครั้ง</span>
+            </li>
+            <li class="stat-item special">
+              <span class="stat-num mono">250</span>
+              <span class="stat-badge">ซ้ำปีใหม่ 2 ครั้ง</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="sub-card">
+          <h3 class="sub-card-title">เลข 3 ตัวบน (ท้ายรางวัลที่ 1)</h3>
+          <ul class="stat-list">
+            <li class="stat-item">
+              <span class="stat-num mono">360</span>
+              <span class="stat-badge">2 ครั้ง</span>
+            </li>
+            <li class="stat-item">
+              <span class="stat-num mono">785</span>
+              <span class="stat-badge">2 ครั้ง</span>
+            </li>
+            <li class="stat-item">
+              <span class="stat-num mono">102</span>
+              <span class="stat-badge">2 ครั้ง</span>
+            </li>
+            <li class="stat-item">
+              <span class="stat-num mono">764</span>
+              <span class="stat-badge">2 ครั้ง</span>
+            </li>
+            <li class="stat-item">
+              <span class="stat-num mono">609</span>
+              <span class="stat-badge">2 ครั้ง</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Minimal Footer Note -->
+    <footer class="footer-note">
+      หมายเหตุ: ตัวเลขเป็นสถิติการออกรางวัลย้อนหลังเท่านั้น (ไม่เปลี่ยนอัตโนมัติ) ส่วนวันที่และเวลานับถอยหลังจะเลื่อนงวดถัดไปให้อัตโนมัติหลังเวลา 14:30 น.
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      // =====================================================================
+      // 1. Automatic Next Thai Lottery Draw Date (Asia/Bangkok Timezone)
+      // =====================================================================
+      const THAI_DAYS = [
+        "วันอาทิตย์",
+        "วันจันทร์",
+        "วันอังคาร",
+        "วันพุธ",
+        "วันพฤหัสบดี",
+        "วันศุกร์",
+        "วันเสาร์"
+      ];
+
+      const THAI_MONTHS = [
+        "มกราคม",
+        "กุมภาพันธ์",
+        "มีนาคม",
+        "เมษายน",
+        "พฤษภาคม",
+        "มิถุนายน",
+        "กรกฎาคม",
+        "สิงหาคม",
+        "กันยายน",
+        "ตุลาคม",
+        "พฤศจิกายน",
+        "ธันวาคม"
+      ];
+
+      /**
+       * Helper: get current date/time parts in Asia/Bangkok timezone
+       * so calculation is accurate regardless of device timezone.
+       */
+      function getBangkokNowParts() {
+        const now = new Date();
+        const formatter = new Intl.DateTimeFormat("en-US", {
+          timeZone: "Asia/Bangkok",
+          year: "numeric",
+          month: "numeric",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false
+        });
+        const parts = formatter.formatToParts(now);
+        const map = {};
+        parts.forEach((p) => {
+          if (p.type !== "literal") map[p.type] = parseInt(p.value, 10);
+        });
+        return {
+          nowMs: now.getTime(),
+          year: map.year,
+          month: map.month - 1, // 0-indexed (0 = January)
+          day: map.day,
+          hour: map.hour === 24 ? 0 : map.hour,
+          minute: map.minute,
+          second: map.second
+        };
+      }
+
+      /**
+       * Builds a UTC timestamp corresponding to a given Bangkok local date at 14:30:00.
+       * Bangkok is UTC+07:00 (no DST).
+       */
+      function buildBangkokDrawTimestamp(year, monthIndex, day) {
+        return Date.UTC(year, monthIndex, day, 14 - 7, 30, 0, 0);
+      }
+
+      /**
+       * Calculates the next draw date following these exact rules:
+       * - Standard draws: 1st and 16th of every month at 14:30:00 (Asia/Bangkok).
+       * - Special New Year rule: if month is January (0), shift 1st to 2nd.
+       * - If current time passes 14:30:00 on a draw day, advance to the next draw.
+       */
+      function getNextDrawInfo() {
+        const bkk = getBangkokNowParts();
+        const firstDrawDay = bkk.month === 0 ? 2 : 1;
+
+        const candidates = [
+          { year: bkk.year, month: bkk.month, day: firstDrawDay },
+          { year: bkk.year, month: bkk.month, day: 16 },
+          // Next month fallback (if past 16th 14:30)
+          {
+            year: bkk.month === 11 ? bkk.year + 1 : bkk.year,
+            month: bkk.month === 11 ? 0 : bkk.month + 1,
+            day: bkk.month === 11 ? 2 : 1 // December -> next January shifts to 2nd
+          }
+        ];
+
+        for (const c of candidates) {
+          const ts = buildBangkokDrawTimestamp(c.year, c.month, c.day);
+          if (ts > bkk.nowMs) {
+            // Get day of week for Bangkok date safely using UTC noon
+            const dow = new Date(Date.UTC(c.year, c.month, c.day, 5, 0, 0)).getUTCDay();
+            const thaiBE = c.year + 543;
+            const formatted = `${THAI_DAYS[dow]}ที่ ${c.day} ${THAI_MONTHS[c.month]} ${thaiBE} • 14:30 น.`;
+            return { timestamp: ts, formatted };
+          }
+        }
+
+        // Safe fallback (should never be reached)
+        return {
+          timestamp: buildBangkokDrawTimestamp(bkk.year + 1, 0, 2),
+          formatted: `วันที่ 2 มกราคม ${bkk.year + 1 + 543} • 14:30 น.`
+        };
+      }
+
+      const nextDrawTextEl = document.getElementById("nextDrawText");
+      const cdDaysEl = document.getElementById("cdDays");
+      const cdHoursEl = document.getElementById("cdHours");
+      const cdMinsEl = document.getElementById("cdMins");
+      const cdSecsEl = document.getElementById("cdSecs");
+
+      function updateCountdown() {
+        const nextDraw = getNextDrawInfo();
+        nextDrawTextEl.textContent = nextDraw.formatted;
+
+        const diff = Math.max(0, nextDraw.timestamp - Date.now());
+        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+        const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+        const mins = Math.floor((diff / (1000 * 60)) % 60);
+        const secs = Math.floor((diff / 1000) % 60);
+
+        cdDaysEl.textContent = String(days).padStart(2, "0");
+        cdHoursEl.textContent = String(hours).padStart(2, "0");
+        cdMinsEl.textContent = String(mins).padStart(2, "0");
+        cdSecsEl.textContent = String(secs).padStart(2, "0");
+      }
+
+      updateCountdown();
+      setInterval(updateCountdown, 1000);
+
+      // =====================================================================
+      // 2. Section 1: Single-Digit Frequency Chart (0-9) & Minimal Sort Toggle
+      // =====================================================================
+      const HIGHLIGHT_DIGITS = new Set([1, 8, 6, 7, 9]);
+
+      // Calculate frequency from the embedded 20-year top 2-digit and 3-digit stats
+      const digitCounts = Array(10).fill(0);
+      const statEntries = [
+        // 2-digit bottom
+        { num: "46", count: 4 },
+        { num: "26", count: 4 },
+        { num: "38", count: 3 },
+        { num: "87", count: 3 },
+        { num: "89", count: 3 },
+        // 2-digit top
+        { num: "77", count: 5 },
+        { num: "43", count: 3 },
+        { num: "21", count: 2 },
+        { num: "52", count: 2 },
+        { num: "72", count: 2 },
+        { num: "05", count: 2 },
+        // 3-digit bottom
+        { num: "688", count: 3 },
+        { num: "421", count: 3 },
+        { num: "290", count: 3 },
+        { num: "716", count: 2 },
+        { num: "753", count: 2 },
+        { num: "250", count: 2 },
+        // 3-digit top
+        { num: "360", count: 2 },
+        { num: "785", count: 2 },
+        { num: "102", count: 2 },
+        { num: "764", count: 2 },
+        { num: "609", count: 2 }
+      ];
+
+      statEntries.forEach(({ num, count }) => {
+        for (const ch of num) {
+          digitCounts[Number(ch)] += count;
+        }
+      });
+
+      const maxCount = Math.max(...digitCounts, 1);
+      const barListEl = document.getElementById("singleDigitBars");
+      const btnSortFreq = document.getElementById("btnSortFreq");
+      const btnSortDigit = document.getElementById("btnSortDigit");
+
+      function renderDigitChart(sortMode) {
+        const items = digitCounts.map((count, digit) => ({ digit, count }));
+
+        if (sortMode === "freq") {
+          items.sort((a, b) => b.count - a.count || a.digit - b.digit);
+          btnSortFreq.classList.add("active");
+          btnSortDigit.classList.remove("active");
+        } else {
+          items.sort((a, b) => a.digit - b.digit);
+          btnSortDigit.classList.add("active");
+          btnSortFreq.classList.remove("active");
+        }
+
+        barListEl.innerHTML = items
+          .map((item) => {
+            const pct = Math.max(10, Math.round((item.count / maxCount) * 100));
+            const isHighlighted = HIGHLIGHT_DIGITS.has(item.digit);
+            const hlClass = isHighlighted ? "highlight" : "";
+            return `
+              <div class="bar-row">
+                <div class="digit-badge mono ${hlClass}">${item.digit}</div>
+                <div class="bar-track" aria-hidden="true">
+                  <div class="bar-fill ${hlClass}" style="width: ${pct}%"></div>
+                </div>
+                <div class="bar-count mono ${hlClass}">${item.count} ครั้ง</div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      btnSortFreq.addEventListener("click", () => renderDigitChart("freq"));
+      btnSortDigit.addEventListener("click", () => renderDigitChart("digit"));
+
+      // Initial render sorted by frequency
+      renderDigitChart("freq");
+    })();
+  </script>
+</body>
+</html>
